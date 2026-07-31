@@ -1,0 +1,12 @@
+.env
+.idea/
+.DS_Store
+
+# Go
+backend/bin/
+*.exe
+
+# Node / Next.js
+frontend/node_modules/
+frontend/.next/
+frontend/out/
