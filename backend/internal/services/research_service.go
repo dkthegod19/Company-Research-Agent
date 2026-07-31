@@ -2,6 +2,7 @@ package services
 
 import (
 	"context"
+	"log"
 	"sync"
 
 	"company-researcher/backend/internal/agents"
@@ -20,10 +21,10 @@ type ResearchService struct {
 	resume    agents.ResumeAgent
 }
 
-func NewResearchService(store *storage.JobStore) *ResearchService {
+func NewResearchService(store *storage.JobStore, company agents.CompanyAgent) *ResearchService {
 	return &ResearchService{
 		store:     store,
-		company:   agents.NewMockCompanyAgent(),
+		company:   company,
 		culture:   agents.NewMockCultureAgent(),
 		interview: agents.NewMockInterviewAgent(),
 		resume:    agents.NewMockResumeAgent(),
@@ -50,7 +51,13 @@ func (s *ResearchService) run(jobID string, req models.ResearchRequest) {
 	)
 
 	wg.Add(4)
-	go func() { defer wg.Done(); company, _ = s.company.Research(ctx, req.Company) }()
+	go func() {
+		defer wg.Done()
+		var err error
+		if company, err = s.company.Research(ctx, req.Company); err != nil {
+			log.Printf("job %s: company agent failed: %v", jobID, err)
+		}
+	}()
 	go func() { defer wg.Done(); culture, _ = s.culture.Research(ctx, req.Company) }()
 	go func() { defer wg.Done(); interview, _ = s.interview.Research(ctx, req.Company, req.Role) }()
 	go func() { defer wg.Done(); skillMatch, _ = s.resume.Match(ctx, req.Resume, req.Company, req.Role) }()

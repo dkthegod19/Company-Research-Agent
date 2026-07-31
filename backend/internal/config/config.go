@@ -11,6 +11,7 @@ import (
 type Config struct {
 	Port            string
 	OpenAIAPIKey    string
+	OpenAIModel     string
 	AnthropicAPIKey string
 	TavilyAPIKey    string
 	SerpAPIKey      string
@@ -25,6 +26,7 @@ func Load() Config {
 	return Config{
 		Port:            getEnv("PORT", "8080"),
 		OpenAIAPIKey:    os.Getenv("OPENAI_API_KEY"),
+		OpenAIModel:     getEnv("OPENAI_MODEL", "gpt-4o-mini"),
 		AnthropicAPIKey: os.Getenv("ANTHROPIC_API_KEY"),
 		TavilyAPIKey:    os.Getenv("TAVILY_API_KEY"),
 		SerpAPIKey:      os.Getenv("SERPAPI_API_KEY"),

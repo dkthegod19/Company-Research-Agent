@@ -33,7 +33,7 @@ backend/
     config/         env-based config (.env via godotenv)
 ```
 
-## Current milestone: 0 + 1
+## Current milestone: 0 + 1 + 2 + 3
 
 - Repo scaffolded (backend/frontend/crawler/docs/deployment/prompts).
 - `POST /research` accepts `{company, role, resume}`, creates a job, and
@@ -46,13 +46,41 @@ backend/
   `TAVILY_API_KEY` / `SERPAPI_API_KEY` / `FIRECRAWL_API_KEY` from `.env` so
   real providers can be wired in without touching agent interfaces.
 
+- `pkg/searchprovider`: `Provider` interface (`Search(ctx, query) ([]Result, error)`)
+  with a `FirecrawlProvider` implementation (`/v1/search`) and a `NoopProvider`
+  fallback when no key is set. `internal/services/SearchService` wraps the
+  provider — agents will call `SearchService`, never a provider directly, so
+  swapping Firecrawl for Tavily/SerpAPI/Exa later means adding one file, not
+  touching agents. `ResearchService` now holds a `*SearchService` reference,
+  unused until Milestone 3 switches the Company Agent off mock data.
+  Verified against the real Firecrawl API (returned 5 live results for
+  "Google engineering culture").
+
+- `pkg/llm`: `Client` interface (`Complete(ctx, systemPrompt, userPrompt) (string, error)`)
+  with an `OpenAIClient` (chat completions, `response_format: json_object`)
+  and a `NoopClient` fallback. Mirrors `pkg/searchprovider`'s shape.
+- `internal/agents/company_real.go`: `RealCompanyAgent` runs 4 search
+  queries (overview/mission/products, engineering blog, recent news,
+  competitors) through a `Searcher` (structurally satisfied by
+  `*services.SearchService` — no import cycle, since `agents` never
+  imports `services`), concatenates the snippets, and asks the LLM to
+  synthesize them into `CompanyOverview` JSON using the prompt embedded
+  from `internal/agents/prompts/company_agent.txt`.
+- `cmd/server/main.go` only wires the real agent in when both
+  `FIRECRAWL_API_KEY` and `OPENAI_API_KEY` are set; otherwise it falls back
+  to `MockCompanyAgent` so the app runs without keys.
+- `ResearchService` now logs (not swallows) company-agent errors and
+  degrades gracefully — the job still completes with the other three
+  (mock) sections filled in even if the company section comes back empty.
+- Verified live end-to-end against Stripe: search queries ran for real
+  against Firecrawl; the LLM call surfaced a real `429 quota exceeded`
+  from the configured OpenAI key (account/billing issue, not a code bug)
+  and the job still completed instead of crashing, proving the
+  error-handling path works.
+
 ## Next milestones
 
-1. `SearchProvider` interface (`Search(query) ([]Result, error)`) with a
-   Tavily/SerpAPI/Firecrawl implementation — agents call this, never the
-   provider APIs directly.
-2. Company Agent: real search + LLM synthesis.
-3. Resume/JD parsing (PDF upload → LLM → structured JSON).
-4. Culture/Interview agents: real search + theme clustering.
-5. Redis caching of search results (24h TTL).
-6. Next.js frontend: search bar → loading state → report dashboard.
+1. Resume/JD parsing (PDF upload → LLM → structured JSON).
+2. Culture/Interview agents: real search + theme clustering.
+3. Redis caching of search results (24h TTL).
+4. Next.js frontend: search bar → loading state → report dashboard.
