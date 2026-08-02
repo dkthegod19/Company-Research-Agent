@@ -14,14 +14,15 @@ func NewMockResumeAgent() *MockResumeAgent { return &MockResumeAgent{} }
 
 func (a *MockResumeAgent) Name() string { return "resume_agent" }
 
-func (a *MockResumeAgent) Match(ctx context.Context, resume, company, role string) (models.SkillMatch, error) {
-	if resume == "" {
+func (a *MockResumeAgent) Match(ctx context.Context, resumeText, jdText, company, role string) (models.SkillMatch, error) {
+	if resumeText == "" {
 		return models.SkillMatch{}, nil
 	}
 	return models.SkillMatch{
-		MatchPercent:  72,
-		Strengths:     []string{"Go", "Kubernetes", "Distributed Systems"},
-		Weaknesses:    []string{"Kafka", "Redis"},
-		MissingSkills: []string{"AWS IAM"},
+		MatchPercent:      72,
+		Strengths:         []string{"Go (mock)", "Kubernetes (mock)", "Distributed Systems (mock)"},
+		Weaknesses:        []string{"Kafka (mock)", "Redis (mock)"},
+		MissingSkills:     []string{"AWS IAM (mock)"},
+		ProjectsToMention: []string{"Sample project (mock)"},
 	}, nil
 }

@@ -9,8 +9,8 @@ import (
 	"company-researcher/backend/internal/config"
 	"company-researcher/backend/internal/services"
 	"company-researcher/backend/internal/storage"
-	"company-researcher/backend/pkg/llm"
-	"company-researcher/backend/pkg/searchprovider"
+	"company-researcher/backend/utils/llm"
+	"company-researcher/backend/utils/searchprovider"
 )
 
 func main() {
@@ -19,11 +19,12 @@ func main() {
 	searchService := services.NewSearchService(newSearchProvider(cfg))
 	llmClient := newLLMClient(cfg)
 	companyAgent := newCompanyAgent(cfg, searchService, llmClient)
+	resumeAgent := newResumeAgent(cfg, llmClient)
 	resumeParser := newResumeParser(cfg, llmClient)
 	jdParser := newJDParser(cfg, llmClient)
 
 	store := storage.NewJobStore()
-	researchService := services.NewResearchService(store, companyAgent, resumeParser, jdParser)
+	researchService := services.NewResearchService(store, companyAgent, resumeAgent, resumeParser, jdParser)
 	router := api.NewRouter(researchService, resumeParser)
 
 	log.Printf("listening on :%s", cfg.Port)
@@ -68,6 +69,13 @@ func newCompanyAgent(cfg config.Config, search agents.Searcher, llmClient llm.Cl
 		return agents.NewMockCompanyAgent()
 	}
 	return agents.NewRealCompanyAgent(search, llmClient)
+}
+
+func newResumeAgent(cfg config.Config, llmClient llm.Client) agents.ResumeAgent {
+	if !hasLLMConfigured(cfg) {
+		return agents.NewMockResumeAgent()
+	}
+	return agents.NewRealResumeAgent(llmClient)
 }
 
 func newResumeParser(cfg config.Config, llmClient llm.Client) agents.ResumeParserAgent {

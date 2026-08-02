@@ -83,8 +83,9 @@ type InterviewPrep struct {
 }
 
 type SkillMatch struct {
-	MatchPercent  int      `json:"matchPercent"`
-	Strengths     []string `json:"strengths"`
-	Weaknesses    []string `json:"weaknesses"`
-	MissingSkills []string `json:"missingSkills"`
+	MatchPercent      int      `json:"matchPercent"`
+	Strengths         []string `json:"strengths"`
+	Weaknesses        []string `json:"weaknesses"`
+	MissingSkills     []string `json:"missingSkills"`
+	ProjectsToMention []string `json:"projectsToMention"`
 }

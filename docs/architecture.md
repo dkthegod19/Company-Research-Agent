@@ -33,7 +33,10 @@ backend/
     config/         env-based config (.env via godotenv)
 ```
 
-## Current milestone: 0 + 1 + 2 + 3 + 4 + 5
+## Current milestone: 0 + 1 + 2 + 3 + 4 + 5 + 6
+
+Note: `backend/pkg/` was renamed to `backend/utils/` (searchprovider, llm,
+pdftext) — all import paths updated accordingly.
 
 - Repo scaffolded (backend/frontend/crawler/docs/deployment/prompts).
 - `POST /research` accepts `{company, role, resume}`, creates a job, and
@@ -46,7 +49,7 @@ backend/
   `TAVILY_API_KEY` / `SERPAPI_API_KEY` / `FIRECRAWL_API_KEY` from `.env` so
   real providers can be wired in without touching agent interfaces.
 
-- `pkg/searchprovider`: `Provider` interface (`Search(ctx, query) ([]Result, error)`)
+- `utils/searchprovider`: `Provider` interface (`Search(ctx, query) ([]Result, error)`)
   with a `FirecrawlProvider` implementation (`/v1/search`) and a `NoopProvider`
   fallback when no key is set. `internal/services/SearchService` wraps the
   provider — agents will call `SearchService`, never a provider directly, so
@@ -56,7 +59,7 @@ backend/
   Verified against the real Firecrawl API (returned 5 live results for
   "Google engineering culture").
 
-- `pkg/llm`: `Client` interface (`Complete(ctx, systemPrompt, userPrompt) (string, error)`).
+- `utils/llm`: `Client` interface (`Complete(ctx, systemPrompt, userPrompt) (string, error)`).
   `NewOpenAIClient` and `NewOpenRouterClient` share one `chatCompletionsClient`
   (OpenRouter speaks the same chat-completions schema as OpenAI, just a
   different base URL and provider-prefixed model names, e.g.
@@ -82,7 +85,7 @@ backend/
   and the job still completed instead of crashing, proving the
   error-handling path works.
 
-- `pkg/pdftext`: `Extract(io.ReaderAt, size)` wraps `github.com/ledongthuc/pdf`
+- `utils/pdftext`: `Extract(io.ReaderAt, size)` wraps `github.com/ledongthuc/pdf`
   (pure Go, no heavy transitive deps) to pull plain text out of an uploaded
   PDF.
 - `POST /resume` (multipart, field `resume`, PDF only, 10MB max): extracts
@@ -102,10 +105,23 @@ backend/
   Also confirms the OpenRouter switch works — Stripe's `CompanyOverview`
   came back fully synthesized this time (the 429 from Milestone 3 is gone).
 
+- `internal/agents/resume_match_real.go`: `RealResumeAgent` replaces
+  `MockResumeAgent`'s `Match` when an LLM is configured. Compares raw
+  resume text against raw JD text (falls back to inferring typical
+  expectations from role/company if no JD was given) and returns
+  `matchPercent`, `strengths`, `weaknesses`, `missingSkills`, plus a new
+  `projectsToMention` field (added to `models.SkillMatch`) highlighting
+  resume projects worth bringing up in the interview.
+- `ResumeAgent.Match` signature grew a `jdText` parameter; `ResearchService`
+  now passes `req.JobDescription` through and logs (rather than swallows)
+  match failures.
+- Verified live: resume + JD together against Stripe/Backend Engineer
+  returned a 90% match, correctly flagged Kafka and financial-systems
+  experience as missing, and surfaced the rate-limiter project as worth
+  mentioning.
+
 ## Next milestones
 
-1. Skill Match Agent: compare `parsedResume` against `jobDescription`
-   (Milestone 6), replacing `MockResumeAgent`.
-2. Culture/Interview agents: real search + theme clustering.
-3. Redis caching of search results (24h TTL).
-4. Next.js frontend: search bar → loading state → report dashboard.
+1. Culture/Interview agents: real search + theme clustering.
+2. Redis caching of search results (24h TTL).
+3. Next.js frontend: search bar → loading state → report dashboard.

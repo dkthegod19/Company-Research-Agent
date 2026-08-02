@@ -3,7 +3,7 @@ package services
 import (
 	"context"
 
-	"company-researcher/backend/pkg/searchprovider"
+	"company-researcher/backend/utils/searchprovider"
 )
 
 // SearchService is the only thing agents call for web search — never a

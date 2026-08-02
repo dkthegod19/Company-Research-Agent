@@ -7,7 +7,7 @@ import (
 	"fmt"
 
 	"company-researcher/backend/internal/models"
-	"company-researcher/backend/pkg/llm"
+	"company-researcher/backend/utils/llm"
 )
 
 //go:embed prompts/jd_parser.txt

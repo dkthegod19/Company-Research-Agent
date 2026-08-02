@@ -4,7 +4,7 @@ import (
 	"context"
 
 	"company-researcher/backend/internal/models"
-	"company-researcher/backend/pkg/searchprovider"
+	"company-researcher/backend/utils/searchprovider"
 )
 
 // Agent is the common interface every research agent implements. Real
@@ -39,7 +39,7 @@ type InterviewAgent interface {
 
 type ResumeAgent interface {
 	Agent
-	Match(ctx context.Context, resume, company, role string) (models.SkillMatch, error)
+	Match(ctx context.Context, resumeText, jdText, company, role string) (models.SkillMatch, error)
 }
 
 // ResumeParserAgent normalizes raw resume text (from a pasted string or a

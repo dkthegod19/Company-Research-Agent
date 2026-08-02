@@ -23,13 +23,13 @@ type ResearchService struct {
 	jdParser     agents.JDParserAgent
 }
 
-func NewResearchService(store *storage.JobStore, company agents.CompanyAgent, resumeParser agents.ResumeParserAgent, jdParser agents.JDParserAgent) *ResearchService {
+func NewResearchService(store *storage.JobStore, company agents.CompanyAgent, resume agents.ResumeAgent, resumeParser agents.ResumeParserAgent, jdParser agents.JDParserAgent) *ResearchService {
 	return &ResearchService{
 		store:        store,
 		company:      company,
 		culture:      agents.NewMockCultureAgent(),
 		interview:    agents.NewMockInterviewAgent(),
-		resume:       agents.NewMockResumeAgent(),
+		resume:       resume,
 		resumeParser: resumeParser,
 		jdParser:     jdParser,
 	}
@@ -66,7 +66,13 @@ func (s *ResearchService) run(jobID string, req models.ResearchRequest) {
 	}()
 	go func() { defer wg.Done(); culture, _ = s.culture.Research(ctx, req.Company) }()
 	go func() { defer wg.Done(); interview, _ = s.interview.Research(ctx, req.Company, req.Role) }()
-	go func() { defer wg.Done(); skillMatch, _ = s.resume.Match(ctx, req.Resume, req.Company, req.Role) }()
+	go func() {
+		defer wg.Done()
+		var err error
+		if skillMatch, err = s.resume.Match(ctx, req.Resume, req.JobDescription, req.Company, req.Role); err != nil {
+			log.Printf("job %s: resume match agent failed: %v", jobID, err)
+		}
+	}()
 
 	if req.Resume != "" {
 		wg.Add(1)

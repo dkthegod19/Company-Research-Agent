@@ -5,7 +5,7 @@ import (
 	"strings"
 
 	"company-researcher/backend/internal/agents"
-	"company-researcher/backend/pkg/pdftext"
+	"company-researcher/backend/utils/pdftext"
 )
 
 const maxResumeUploadSize = 10 << 20 // 10MB
