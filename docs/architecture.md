@@ -33,7 +33,7 @@ backend/
     config/         env-based config (.env via godotenv)
 ```
 
-## Current milestone: 0 + 1 + 2 + 3 + 4 + 5 + 6
+## Current milestone: 0 + 1 + 2 + 3 + 4 + 5 + 6 + 7
 
 Note: `backend/pkg/` was renamed to `backend/utils/` (searchprovider, llm,
 pdftext) — all import paths updated accordingly.
@@ -120,8 +120,20 @@ pdftext) — all import paths updated accordingly.
   experience as missing, and surfaced the rate-limiter project as worth
   mentioning.
 
+- `internal/agents/interview_real.go`: `RealInterviewAgent` replaces
+  `MockInterviewAgent` when both Firecrawl and an LLM are configured. Runs
+  4 search queries (interview process/rounds, interview questions, system
+  design interview, interview experience on Glassdoor/Blind/LeetCode) and
+  synthesizes into `InterviewPrep` (rounds + up to 10 real reported
+  questions) via the prompt in `prompts/interview_agent.txt`.
+- Verified live against Stripe/Backend Engineer: got back a real 3-round
+  structure (phone screen → technical screen → onsite) and 10 real
+  reported questions (ledger design, rate limiter, distributed LRU cache,
+  etc.) pulled from actual search results, not invented.
+
 ## Next milestones
 
-1. Culture/Interview agents: real search + theme clustering.
+1. Culture Agent: real search + theme clustering (Milestone 8), replacing
+   `MockCultureAgent`.
 2. Redis caching of search results (24h TTL).
 3. Next.js frontend: search bar → loading state → report dashboard.

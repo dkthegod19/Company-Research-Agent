@@ -23,12 +23,12 @@ type ResearchService struct {
 	jdParser     agents.JDParserAgent
 }
 
-func NewResearchService(store *storage.JobStore, company agents.CompanyAgent, resume agents.ResumeAgent, resumeParser agents.ResumeParserAgent, jdParser agents.JDParserAgent) *ResearchService {
+func NewResearchService(store *storage.JobStore, company agents.CompanyAgent, interview agents.InterviewAgent, resume agents.ResumeAgent, resumeParser agents.ResumeParserAgent, jdParser agents.JDParserAgent) *ResearchService {
 	return &ResearchService{
 		store:        store,
 		company:      company,
 		culture:      agents.NewMockCultureAgent(),
-		interview:    agents.NewMockInterviewAgent(),
+		interview:    interview,
 		resume:       resume,
 		resumeParser: resumeParser,
 		jdParser:     jdParser,
@@ -65,7 +65,13 @@ func (s *ResearchService) run(jobID string, req models.ResearchRequest) {
 		}
 	}()
 	go func() { defer wg.Done(); culture, _ = s.culture.Research(ctx, req.Company) }()
-	go func() { defer wg.Done(); interview, _ = s.interview.Research(ctx, req.Company, req.Role) }()
+	go func() {
+		defer wg.Done()
+		var err error
+		if interview, err = s.interview.Research(ctx, req.Company, req.Role); err != nil {
+			log.Printf("job %s: interview agent failed: %v", jobID, err)
+		}
+	}()
 	go func() {
 		defer wg.Done()
 		var err error

@@ -19,12 +19,13 @@ func main() {
 	searchService := services.NewSearchService(newSearchProvider(cfg))
 	llmClient := newLLMClient(cfg)
 	companyAgent := newCompanyAgent(cfg, searchService, llmClient)
+	interviewAgent := newInterviewAgent(cfg, searchService, llmClient)
 	resumeAgent := newResumeAgent(cfg, llmClient)
 	resumeParser := newResumeParser(cfg, llmClient)
 	jdParser := newJDParser(cfg, llmClient)
 
 	store := storage.NewJobStore()
-	researchService := services.NewResearchService(store, companyAgent, resumeAgent, resumeParser, jdParser)
+	researchService := services.NewResearchService(store, companyAgent, interviewAgent, resumeAgent, resumeParser, jdParser)
 	router := api.NewRouter(researchService, resumeParser)
 
 	log.Printf("listening on :%s", cfg.Port)
@@ -69,6 +70,13 @@ func newCompanyAgent(cfg config.Config, search agents.Searcher, llmClient llm.Cl
 		return agents.NewMockCompanyAgent()
 	}
 	return agents.NewRealCompanyAgent(search, llmClient)
+}
+
+func newInterviewAgent(cfg config.Config, search agents.Searcher, llmClient llm.Client) agents.InterviewAgent {
+	if cfg.FirecrawlAPIKey == "" || !hasLLMConfigured(cfg) {
+		return agents.NewMockInterviewAgent()
+	}
+	return agents.NewRealInterviewAgent(search, llmClient)
 }
 
 func newResumeAgent(cfg config.Config, llmClient llm.Client) agents.ResumeAgent {
