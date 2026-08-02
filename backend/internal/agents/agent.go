@@ -41,3 +41,16 @@ type ResumeAgent interface {
 	Agent
 	Match(ctx context.Context, resume, company, role string) (models.SkillMatch, error)
 }
+
+// ResumeParserAgent normalizes raw resume text (from a pasted string or a
+// PDF upload extracted via pkg/pdftext) into structured JSON.
+type ResumeParserAgent interface {
+	Agent
+	Parse(ctx context.Context, resumeText string) (models.ParsedResume, error)
+}
+
+// JDParserAgent normalizes a raw job description into structured JSON.
+type JDParserAgent interface {
+	Agent
+	Parse(ctx context.Context, jdText string) (models.JobDescription, error)
+}

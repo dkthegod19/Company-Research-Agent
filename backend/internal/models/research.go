@@ -10,11 +10,14 @@ const (
 	StatusFailed  JobStatus = "failed"
 )
 
-// ResearchRequest is the payload for POST /research.
+// ResearchRequest is the payload for POST /research. Resume/JobDescription
+// are pasted text; for a PDF resume, upload it to POST /resume first (which
+// returns extracted text) and pass that text here.
 type ResearchRequest struct {
-	Company string `json:"company"`
-	Role    string `json:"role"`
-	Resume  string `json:"resume"`
+	Company        string `json:"company"`
+	Role           string `json:"role"`
+	Resume         string `json:"resume"`
+	JobDescription string `json:"jobDescription"`
 }
 
 // ResearchJob tracks the async state of a research request.
@@ -30,10 +33,28 @@ type ResearchJob struct {
 
 // ResearchReport is the merged output of all agents.
 type ResearchReport struct {
-	Company    CompanyOverview `json:"company"`
-	Culture    CultureInsights `json:"culture"`
-	Interview  InterviewPrep   `json:"interview"`
-	SkillMatch *SkillMatch     `json:"skillMatch,omitempty"`
+	Company        CompanyOverview `json:"company"`
+	Culture        CultureInsights `json:"culture"`
+	Interview      InterviewPrep   `json:"interview"`
+	SkillMatch     *SkillMatch     `json:"skillMatch,omitempty"`
+	ParsedResume   *ParsedResume   `json:"parsedResume,omitempty"`
+	JobDescription *JobDescription `json:"jobDescription,omitempty"`
+}
+
+// ParsedResume is the structured output of the Resume Parser (Milestone 4).
+type ParsedResume struct {
+	Skills       []string `json:"skills"`
+	Experience   []string `json:"experience"`
+	Projects     []string `json:"projects"`
+	Achievements []string `json:"achievements"`
+}
+
+// JobDescription is the structured output of the JD Parser (Milestone 5).
+type JobDescription struct {
+	RequiredSkills   []string `json:"requiredSkills"`
+	PreferredSkills  []string `json:"preferredSkills"`
+	Responsibilities []string `json:"responsibilities"`
+	NiceToHave       []string `json:"niceToHave"`
 }
 
 type CompanyOverview struct {

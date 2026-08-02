@@ -33,7 +33,7 @@ backend/
     config/         env-based config (.env via godotenv)
 ```
 
-## Current milestone: 0 + 1 + 2 + 3
+## Current milestone: 0 + 1 + 2 + 3 + 4 + 5
 
 - Repo scaffolded (backend/frontend/crawler/docs/deployment/prompts).
 - `POST /research` accepts `{company, role, resume}`, creates a job, and
@@ -82,9 +82,30 @@ backend/
   and the job still completed instead of crashing, proving the
   error-handling path works.
 
+- `pkg/pdftext`: `Extract(io.ReaderAt, size)` wraps `github.com/ledongthuc/pdf`
+  (pure Go, no heavy transitive deps) to pull plain text out of an uploaded
+  PDF.
+- `POST /resume` (multipart, field `resume`, PDF only, 10MB max): extracts
+  text, runs it through `RealResumeParser`/`MockResumeParser`
+  (`agents/resume_parser.go`), and returns `{resumeText, parsedResume}`
+  synchronously (no job polling — it's a quick single LLM call).
+- `POST /research` gained `jobDescription` (pasted text, mirrors `resume`).
+  Both `resume` and `jobDescription`, when present, are parsed concurrently
+  alongside the other agents via `ResumeParserAgent`/`JDParserAgent` and
+  land in the report as `parsedResume` / `jobDescription`
+  (`internal/agents/jd_parser.go`, `resume_parser.go`). Both fall back to
+  mock output when no LLM key is configured.
+- Verified live: a real PDF (generated via `cupsfilter` from plain text)
+  uploaded to `/resume` extracted correctly and parsed into structured
+  skills/experience/projects/achievements. A JD passed to `/research`
+  parsed into required/preferred skills, responsibilities, and nice-to-have.
+  Also confirms the OpenRouter switch works — Stripe's `CompanyOverview`
+  came back fully synthesized this time (the 429 from Milestone 3 is gone).
+
 ## Next milestones
 
-1. Resume/JD parsing (PDF upload → LLM → structured JSON).
+1. Skill Match Agent: compare `parsedResume` against `jobDescription`
+   (Milestone 6), replacing `MockResumeAgent`.
 2. Culture/Interview agents: real search + theme clustering.
 3. Redis caching of search results (24h TTL).
 4. Next.js frontend: search bar → loading state → report dashboard.

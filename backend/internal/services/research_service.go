@@ -14,20 +14,24 @@ import (
 // output into a single report. Agents run concurrently since they're
 // independent of each other.
 type ResearchService struct {
-	store     *storage.JobStore
-	company   agents.CompanyAgent
-	culture   agents.CultureAgent
-	interview agents.InterviewAgent
-	resume    agents.ResumeAgent
+	store        *storage.JobStore
+	company      agents.CompanyAgent
+	culture      agents.CultureAgent
+	interview    agents.InterviewAgent
+	resume       agents.ResumeAgent
+	resumeParser agents.ResumeParserAgent
+	jdParser     agents.JDParserAgent
 }
 
-func NewResearchService(store *storage.JobStore, company agents.CompanyAgent) *ResearchService {
+func NewResearchService(store *storage.JobStore, company agents.CompanyAgent, resumeParser agents.ResumeParserAgent, jdParser agents.JDParserAgent) *ResearchService {
 	return &ResearchService{
-		store:     store,
-		company:   company,
-		culture:   agents.NewMockCultureAgent(),
-		interview: agents.NewMockInterviewAgent(),
-		resume:    agents.NewMockResumeAgent(),
+		store:        store,
+		company:      company,
+		culture:      agents.NewMockCultureAgent(),
+		interview:    agents.NewMockInterviewAgent(),
+		resume:       agents.NewMockResumeAgent(),
+		resumeParser: resumeParser,
+		jdParser:     jdParser,
 	}
 }
 
@@ -43,11 +47,13 @@ func (s *ResearchService) run(jobID string, req models.ResearchRequest) {
 	ctx := context.Background()
 
 	var (
-		wg         sync.WaitGroup
-		company    models.CompanyOverview
-		culture    models.CultureInsights
-		interview  models.InterviewPrep
-		skillMatch models.SkillMatch
+		wg             sync.WaitGroup
+		company        models.CompanyOverview
+		culture        models.CultureInsights
+		interview      models.InterviewPrep
+		skillMatch     models.SkillMatch
+		parsedResume   models.ParsedResume
+		jobDescription models.JobDescription
 	)
 
 	wg.Add(4)
@@ -61,6 +67,27 @@ func (s *ResearchService) run(jobID string, req models.ResearchRequest) {
 	go func() { defer wg.Done(); culture, _ = s.culture.Research(ctx, req.Company) }()
 	go func() { defer wg.Done(); interview, _ = s.interview.Research(ctx, req.Company, req.Role) }()
 	go func() { defer wg.Done(); skillMatch, _ = s.resume.Match(ctx, req.Resume, req.Company, req.Role) }()
+
+	if req.Resume != "" {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			var err error
+			if parsedResume, err = s.resumeParser.Parse(ctx, req.Resume); err != nil {
+				log.Printf("job %s: resume parser failed: %v", jobID, err)
+			}
+		}()
+	}
+	if req.JobDescription != "" {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			var err error
+			if jobDescription, err = s.jdParser.Parse(ctx, req.JobDescription); err != nil {
+				log.Printf("job %s: jd parser failed: %v", jobID, err)
+			}
+		}()
+	}
 	wg.Wait()
 
 	report := &models.ResearchReport{
@@ -70,6 +97,10 @@ func (s *ResearchService) run(jobID string, req models.ResearchRequest) {
 	}
 	if req.Resume != "" {
 		report.SkillMatch = &skillMatch
+		report.ParsedResume = &parsedResume
+	}
+	if req.JobDescription != "" {
+		report.JobDescription = &jobDescription
 	}
 
 	s.store.Complete(jobID, report)
