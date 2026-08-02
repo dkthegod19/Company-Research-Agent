@@ -2,6 +2,7 @@ package config
 
 import (
 	"os"
+	"strconv"
 
 	"github.com/joho/godotenv"
 )
@@ -18,6 +19,8 @@ type Config struct {
 	TavilyAPIKey     string
 	SerpAPIKey       string
 	FirecrawlAPIKey  string
+	RedisAddr        string
+	RedisDB          int
 }
 
 // Load reads a .env file if present (ignored if missing) and falls back to
@@ -35,6 +38,8 @@ func Load() Config {
 		TavilyAPIKey:     os.Getenv("TAVILY_API_KEY"),
 		SerpAPIKey:       os.Getenv("SERPAPI_API_KEY"),
 		FirecrawlAPIKey:  os.Getenv("FIRECRAWL_API_KEY"),
+		RedisAddr:        getEnv("REDIS_ADDR", "localhost:6379"),
+		RedisDB:          getEnvInt("REDIS_DB", 1),
 	}
 }
 
@@ -43,4 +48,16 @@ func getEnv(key, fallback string) string {
 		return v
 	}
 	return fallback
+}
+
+func getEnvInt(key string, fallback int) int {
+	v := os.Getenv(key)
+	if v == "" {
+		return fallback
+	}
+	n, err := strconv.Atoi(v)
+	if err != nil {
+		return fallback
+	}
+	return n
 }

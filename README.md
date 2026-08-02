@@ -16,10 +16,16 @@ cp .env .env   # fill in API keys when ready
 go run ./cmd/server
 ```
 
-- `POST /research` — `{"company": "Google", "role": "Backend Engineer", "resume": ""}` → `{"status": "running", "jobId": "..."}`
-- `GET /research/:id` — poll for status and the merged report
+Set `FIRECRAWL_API_KEY` and `OPENROUTER_API_KEY` (or `OPENAI_API_KEY`) in
+`.env` for real search + LLM synthesis; without them, agents fall back to
+mock data. Redis is optional (`REDIS_ADDR`, defaults to `localhost:6379`)
+— search results are cached for 24h if reachable, otherwise caching falls
+back to in-memory.
+
+- `POST /research` — `{"company": "Google", "role": "Backend Engineer", "resume": "...", "jobDescription": "..."}` → `{"status": "running", "jobId": "..."}`
+- `GET /research/:id` — poll for status and the merged report (company overview, culture, interview prep, skill match, parsed resume/JD)
+- `POST /resume` — multipart PDF upload (field `resume`) → `{"resumeText": "...", "parsedResume": {...}}`
 - `GET /healthz` — health check
 
-Agents currently return mock data (no search/LLM wiring yet) so the
-orchestration layer (concurrent agent execution, job store, API) can be
-tested end-to-end first.
+See [docs/architecture.md](docs/architecture.md) for what's real vs. mock
+per agent, and the remaining milestones.

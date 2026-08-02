@@ -1,14 +1,17 @@
 package main
 
 import (
+	"context"
 	"log"
 	"net/http"
+	"time"
 
 	"company-researcher/backend/internal/agents"
 	"company-researcher/backend/internal/api"
 	"company-researcher/backend/internal/config"
 	"company-researcher/backend/internal/services"
 	"company-researcher/backend/internal/storage"
+	"company-researcher/backend/utils/cache"
 	"company-researcher/backend/utils/llm"
 	"company-researcher/backend/utils/searchprovider"
 )
@@ -16,7 +19,7 @@ import (
 func main() {
 	cfg := config.Load()
 
-	searchService := services.NewSearchService(newSearchProvider(cfg))
+	searchService := services.NewSearchService(newSearchProvider(cfg), newCache(cfg))
 	llmClient := newLLMClient(cfg)
 	companyAgent := newCompanyAgent(cfg, searchService, llmClient)
 	cultureAgent := newCultureAgent(cfg, searchService, llmClient)
@@ -44,6 +47,21 @@ func newSearchProvider(cfg config.Config) searchprovider.Provider {
 	default:
 		return searchprovider.NoopProvider{}
 	}
+}
+
+// newCache tries Redis (24h search cache, shared across processes/restarts)
+// and falls back to an in-memory cache if Redis is unreachable, so caching
+// degrades gracefully rather than failing every search.
+func newCache(cfg config.Config) cache.Cache {
+	redisCache := cache.NewRedisCache(cfg.RedisAddr, cfg.RedisDB)
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	if err := redisCache.Ping(ctx); err != nil {
+		log.Printf("redis unreachable at %s (db %d), falling back to in-memory cache: %v", cfg.RedisAddr, cfg.RedisDB, err)
+		return cache.NewInMemoryCache()
+	}
+	log.Printf("using redis cache at %s (db %d)", cfg.RedisAddr, cfg.RedisDB)
+	return redisCache
 }
 
 // newLLMClient prefers OpenRouter (one key, many providers/models) and

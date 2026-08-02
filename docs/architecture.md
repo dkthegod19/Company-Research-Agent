@@ -33,7 +33,7 @@ backend/
     config/         env-based config (.env via godotenv)
 ```
 
-## Current milestone: 0 + 1 + 2 + 3 + 4 + 5 + 6 + 7 + 8
+## Current milestone: 0 + 1 + 2 + 3 + 4 + 5 + 6 + 7 + 8 + 12
 
 Note: `backend/pkg/` was renamed to `backend/utils/` (searchprovider, llm,
 pdftext) — all import paths updated accordingly.
@@ -150,8 +150,27 @@ pdftext) — all import paths updated accordingly.
   argument for prioritizing Redis caching (Milestone 12) or adding
   request throttling/backoff in `SearchService` sooner rather than later.
 
+- `utils/cache`: `Cache` interface (`Get`/`Set` with TTL). `RedisCache`
+  (go-redis) is tried first with a 2s ping at startup; on failure it falls
+  back to `InMemoryCache` (mutex-guarded map) so caching degrades
+  gracefully rather than crashing the app when Redis isn't available.
+  `REDIS_ADDR` (default `localhost:6379`) / `REDIS_DB` (default `1`, kept
+  off DB 0 to avoid colliding with unrelated Redis instances on the same
+  host during local dev).
+- `SearchService` now wraps every call in a 24h cache keyed
+  `search:<query>` (JSON-encoded results). Failed searches are never
+  cached — only successful ones — so a rate-limited query gets retried
+  next time rather than permanently caching an error.
+- Verified live: two identical `/research` calls for "Notion" — the first
+  hit 2 real Firecrawl rate limits (logged, degraded gracefully, as
+  before); the second had **zero** new Firecrawl calls (confirmed via
+  server log and `redis-cli dbsize` showing all 12 queries cached) and
+  came back fully populated, including the 2 queries that failed on the
+  first pass (they succeeded and got cached once the rate-limit window
+  had passed). This directly fixes the Milestone 8 rate-limit finding.
+
 ## Next milestones
 
-1. Redis caching of search results (24h TTL) — also addresses the
-   Firecrawl rate-limit issue above.
-2. Next.js frontend: search bar → loading state → report dashboard.
+1. Next.js frontend: search bar → loading state → report dashboard
+   (Milestone 10) — the only major piece left before the report-export /
+   chat-with-research "advanced features" layer.
