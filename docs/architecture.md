@@ -33,7 +33,7 @@ backend/
     config/         env-based config (.env via godotenv)
 ```
 
-## Current milestone: 0 + 1 + 2 + 3 + 4 + 5 + 6 + 7
+## Current milestone: 0 + 1 + 2 + 3 + 4 + 5 + 6 + 7 + 8
 
 Note: `backend/pkg/` was renamed to `backend/utils/` (searchprovider, llm,
 pdftext) — all import paths updated accordingly.
@@ -131,9 +131,27 @@ pdftext) — all import paths updated accordingly.
   reported questions (ledger design, rate limiter, distributed LRU cache,
   etc.) pulled from actual search results, not invented.
 
+- `internal/agents/culture_real.go`: `RealCultureAgent` replaces
+  `MockCultureAgent`. Runs 4 search queries (Reddit, Glassdoor, Blind,
+  work-life balance) and — per the original brief's "cluster recurring
+  themes instead of listing opinions" — the prompt
+  (`prompts/culture_agent.txt`) explicitly instructs the LLM to only keep
+  a theme if it recurs across multiple snippets, not list every one-off
+  comment.
+- Verified live against Airbnb: got back correctly clustered pros/cons
+  (pay/benefits/mentorship vs. pressure/disorganization/ethics), a
+  work-life balance summary, and interview difficulty — not a raw dump of
+  search snippets.
+- **Known limitation surfaced by this milestone:** with company + culture
+  + interview all real now, one `/research` call fires ~12 search queries
+  in a tight burst. Firecrawl's free tier caps at ~11-12 req/min, so one of
+  the three agents reliably 429s per request (logged, degrades gracefully
+  — never crashes the job, just leaves that section empty). This is an
+  argument for prioritizing Redis caching (Milestone 12) or adding
+  request throttling/backoff in `SearchService` sooner rather than later.
+
 ## Next milestones
 
-1. Culture Agent: real search + theme clustering (Milestone 8), replacing
-   `MockCultureAgent`.
-2. Redis caching of search results (24h TTL).
-3. Next.js frontend: search bar → loading state → report dashboard.
+1. Redis caching of search results (24h TTL) — also addresses the
+   Firecrawl rate-limit issue above.
+2. Next.js frontend: search bar → loading state → report dashboard.
