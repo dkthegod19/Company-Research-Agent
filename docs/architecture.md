@@ -56,9 +56,13 @@ backend/
   Verified against the real Firecrawl API (returned 5 live results for
   "Google engineering culture").
 
-- `pkg/llm`: `Client` interface (`Complete(ctx, systemPrompt, userPrompt) (string, error)`)
-  with an `OpenAIClient` (chat completions, `response_format: json_object`)
-  and a `NoopClient` fallback. Mirrors `pkg/searchprovider`'s shape.
+- `pkg/llm`: `Client` interface (`Complete(ctx, systemPrompt, userPrompt) (string, error)`).
+  `NewOpenAIClient` and `NewOpenRouterClient` share one `chatCompletionsClient`
+  (OpenRouter speaks the same chat-completions schema as OpenAI, just a
+  different base URL and provider-prefixed model names, e.g.
+  `openai/gpt-4o-mini` or `anthropic/claude-3.5-sonnet`), plus a `NoopClient`
+  fallback. `main.go` prefers `OPENROUTER_API_KEY` over `OPENAI_API_KEY` if
+  both are set.
 - `internal/agents/company_real.go`: `RealCompanyAgent` runs 4 search
   queries (overview/mission/products, engineering blog, recent news,
   competitors) through a `Searcher` (structurally satisfied by

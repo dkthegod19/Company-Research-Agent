@@ -41,18 +41,28 @@ func newSearchProvider(cfg config.Config) searchprovider.Provider {
 	}
 }
 
+// newLLMClient prefers OpenRouter (one key, many providers/models) and
+// falls back to calling OpenAI directly if only that key is set.
 func newLLMClient(cfg config.Config) llm.Client {
-	if cfg.OpenAIAPIKey == "" {
+	switch {
+	case cfg.OpenRouterAPIKey != "":
+		return llm.NewOpenRouterClient(cfg.OpenRouterAPIKey, cfg.OpenRouterModel)
+	case cfg.OpenAIAPIKey != "":
+		return llm.NewOpenAIClient(cfg.OpenAIAPIKey, cfg.OpenAIModel)
+	default:
 		return llm.NoopClient{}
 	}
-	return llm.NewOpenAIClient(cfg.OpenAIAPIKey, cfg.OpenAIModel)
+}
+
+func hasLLMConfigured(cfg config.Config) bool {
+	return cfg.OpenRouterAPIKey != "" || cfg.OpenAIAPIKey != ""
 }
 
 // newCompanyAgent uses the real search+LLM pipeline only when both a search
 // provider and an LLM are configured; otherwise it falls back to mock data
 // so the app still runs for anyone cloning the repo without API keys.
 func newCompanyAgent(cfg config.Config, search agents.Searcher, llmClient llm.Client) agents.CompanyAgent {
-	if cfg.FirecrawlAPIKey == "" || cfg.OpenAIAPIKey == "" {
+	if cfg.FirecrawlAPIKey == "" || !hasLLMConfigured(cfg) {
 		return agents.NewMockCompanyAgent()
 	}
 	return agents.NewRealCompanyAgent(search, llmClient)

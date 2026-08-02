@@ -1,8 +1,0 @@
-Superseded — not used. go:embed requires files to live in the same
-directory tree as the .go file doing the embedding, so this file was
-moved. The real, embedded prompt is at:
-
-  backend/internal/agents/prompts/company_agent.txt
-
-This file can be deleted; it's kept only because deletion was blocked
-in this session.
