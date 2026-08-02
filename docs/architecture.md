@@ -33,7 +33,7 @@ backend/
     config/         env-based config (.env via godotenv)
 ```
 
-## Current milestone: 0 + 1 + 2 + 3 + 4 + 5 + 6 + 7 + 8 + 12
+## Current milestone: 0 + 1 + 2 + 3 + 4 + 5 + 6 + 7 + 8 + 10 + 12
 
 Note: `backend/pkg/` was renamed to `backend/utils/` (searchprovider, llm,
 pdftext) — all import paths updated accordingly.
@@ -169,8 +169,33 @@ pdftext) — all import paths updated accordingly.
   first pass (they succeeded and got cached once the rate-limit window
   had passed). This directly fixes the Milestone 8 rate-limit finding.
 
+- `frontend/`: Next.js 16 (App Router, Turbopack) + TypeScript + Tailwind,
+  scaffolded via `create-next-app`. Node.js was installed via Homebrew for
+  this (wasn't present on the machine). One client component
+  (`src/components/ResearchApp.tsx`) holds the form (company, role,
+  resume paste-or-PDF-upload, optional JD paste), submits to
+  `POST /research` (uploading to `POST /resume` first if a PDF was
+  chosen), and polls `GET /research/:id` every 2s until done/failed.
+  `src/components/ReportDashboard.tsx` renders the merged report as cards
+  (company, culture, interview, skill match, parsed resume, JD
+  breakdown — each only shown if present). `src/lib/api.ts` /
+  `src/lib/types.ts` mirror the Go models exactly.
+- Backend gained CORS (`internal/api/cors.go`, wide open — fine for local
+  dev, tighten before any real deployment) so the browser can call it
+  directly from `localhost:3000`.
+- Verified live in-browser: submitted Notion/Backend Engineer, watched the
+  loading state, got back a fully rendered report (company overview,
+  culture pros/cons, 5-round interview structure with real questions) —
+  all from cache, confirming the whole stack end-to-end. `tsc --noEmit`,
+  `next build`, and `eslint` all clean. PDF upload wasn't re-tested
+  through the browser (the browser tool has no file-upload action) but
+  the frontend calls the same `POST /resume` endpoint already verified
+  live in Milestone 4.
+
 ## Next milestones
 
-1. Next.js frontend: search bar → loading state → report dashboard
-   (Milestone 10) — the only major piece left before the report-export /
-   chat-with-research "advanced features" layer.
+All 12 original milestones are now done in some form (agents 1/2/6/9/11
+real, 3/4/5/7/8/10/12 real, resume/JD parsing real). Everything left is
+"Advanced Features" / V2 territory: PDF/Markdown report export, chat with
+the research (RAG), salary agent, mock interview agent, recruiter message
+generator, daily re-fetch scheduling, competitor comparison mode.

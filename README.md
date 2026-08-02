@@ -29,3 +29,16 @@ back to in-memory.
 
 See [docs/architecture.md](docs/architecture.md) for what's real vs. mock
 per agent, and the remaining milestones.
+
+## Frontend
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Open [http://localhost:3000](http://localhost:3000). Set
+`NEXT_PUBLIC_API_URL` in `frontend/.env.local` if the backend isn't at
+`http://localhost:8080`. Requires the backend running (CORS is already
+enabled on it for local dev).
