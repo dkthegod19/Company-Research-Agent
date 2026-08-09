@@ -32,7 +32,7 @@ func (a *RealResumeParser) Parse(ctx context.Context, resumeText string) (models
 	}
 
 	var parsed models.ParsedResume
-	if err := json.Unmarshal([]byte(stripCodeFences(raw)), &parsed); err != nil {
+	if err := json.Unmarshal([]byte(llm.StripCodeFences(raw)), &parsed); err != nil {
 		return models.ParsedResume{}, fmt.Errorf("parsing llm response: %w", err)
 	}
 	return parsed, nil

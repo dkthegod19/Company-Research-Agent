@@ -9,7 +9,7 @@ import (
 	"company-researcher/backend/internal/services"
 )
 
-func NewRouter(researchService *services.ResearchService, resumeParser agents.ResumeParserAgent) http.Handler {
+func NewRouter(researchService *services.ResearchService, comparisonService *services.ComparisonService, resumeParser agents.ResumeParserAgent, messageAgent agents.MessageAgent) http.Handler {
 	mux := http.NewServeMux()
 
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
@@ -23,6 +23,13 @@ func NewRouter(researchService *services.ResearchService, resumeParser agents.Re
 
 	resumeHandler := handlers.NewResumeHandler(resumeParser)
 	mux.HandleFunc("POST /resume", resumeHandler.PostResume)
+
+	messageHandler := handlers.NewMessageHandler(messageAgent)
+	mux.HandleFunc("POST /messages", messageHandler.PostMessages)
+
+	comparisonHandler := handlers.NewComparisonHandler(comparisonService)
+	mux.HandleFunc("POST /compare", comparisonHandler.PostComparison)
+	mux.HandleFunc("GET /compare/{id}", comparisonHandler.GetComparison)
 
 	return withCORS(mux)
 }

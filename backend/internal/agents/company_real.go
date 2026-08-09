@@ -53,18 +53,8 @@ func (a *RealCompanyAgent) Research(ctx context.Context, company string) (models
 	}
 
 	var overview models.CompanyOverview
-	if err := json.Unmarshal([]byte(stripCodeFences(raw)), &overview); err != nil {
+	if err := json.Unmarshal([]byte(llm.StripCodeFences(raw)), &overview); err != nil {
 		return models.CompanyOverview{}, fmt.Errorf("parsing llm response: %w", err)
 	}
 	return overview, nil
-}
-
-// stripCodeFences defensively removes ```json ... ``` wrapping in case the
-// model ignores the "respond with JSON only" instruction.
-func stripCodeFences(s string) string {
-	s = strings.TrimSpace(s)
-	s = strings.TrimPrefix(s, "```json")
-	s = strings.TrimPrefix(s, "```")
-	s = strings.TrimSuffix(s, "```")
-	return strings.TrimSpace(s)
 }

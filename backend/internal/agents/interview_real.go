@@ -53,7 +53,7 @@ func (a *RealInterviewAgent) Research(ctx context.Context, company, role string)
 	}
 
 	var prep models.InterviewPrep
-	if err := json.Unmarshal([]byte(stripCodeFences(raw)), &prep); err != nil {
+	if err := json.Unmarshal([]byte(llm.StripCodeFences(raw)), &prep); err != nil {
 		return models.InterviewPrep{}, fmt.Errorf("parsing llm response: %w", err)
 	}
 	return prep, nil

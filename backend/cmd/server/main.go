@@ -27,10 +27,15 @@ func main() {
 	resumeAgent := newResumeAgent(cfg, llmClient)
 	resumeParser := newResumeParser(cfg, llmClient)
 	jdParser := newJDParser(cfg, llmClient)
+	messageAgent := newMessageAgent(cfg, llmClient)
 
 	store := storage.NewJobStore()
 	researchService := services.NewResearchService(store, companyAgent, cultureAgent, interviewAgent, resumeAgent, resumeParser, jdParser)
-	router := api.NewRouter(researchService, resumeParser)
+
+	comparisonStore := storage.NewComparisonStore()
+	comparisonService := services.NewComparisonService(comparisonStore, companyAgent, cultureAgent, interviewAgent, llmClient)
+
+	router := api.NewRouter(researchService, comparisonService, resumeParser, messageAgent)
 
 	log.Printf("listening on :%s", cfg.Port)
 	if err := http.ListenAndServe(":"+cfg.Port, router); err != nil {
@@ -124,4 +129,11 @@ func newJDParser(cfg config.Config, llmClient llm.Client) agents.JDParserAgent {
 		return agents.NewMockJDParser()
 	}
 	return agents.NewRealJDParser(llmClient)
+}
+
+func newMessageAgent(cfg config.Config, llmClient llm.Client) agents.MessageAgent {
+	if !hasLLMConfigured(cfg) {
+		return agents.NewMockMessageAgent()
+	}
+	return agents.NewRealMessageAgent(llmClient)
 }

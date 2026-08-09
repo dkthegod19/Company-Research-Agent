@@ -32,7 +32,7 @@ func (a *RealJDParser) Parse(ctx context.Context, jdText string) (models.JobDesc
 	}
 
 	var parsed models.JobDescription
-	if err := json.Unmarshal([]byte(stripCodeFences(raw)), &parsed); err != nil {
+	if err := json.Unmarshal([]byte(llm.StripCodeFences(raw)), &parsed); err != nil {
 		return models.JobDescription{}, fmt.Errorf("parsing llm response: %w", err)
 	}
 	return parsed, nil

@@ -42,7 +42,7 @@ func (a *RealResumeAgent) Match(ctx context.Context, resumeText, jdText, company
 	}
 
 	var match models.SkillMatch
-	if err := json.Unmarshal([]byte(stripCodeFences(raw)), &match); err != nil {
+	if err := json.Unmarshal([]byte(llm.StripCodeFences(raw)), &match); err != nil {
 		return models.SkillMatch{}, fmt.Errorf("parsing llm response: %w", err)
 	}
 	return match, nil

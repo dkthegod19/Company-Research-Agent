@@ -54,3 +54,10 @@ type JDParserAgent interface {
 	Agent
 	Parse(ctx context.Context, jdText string) (models.JobDescription, error)
 }
+
+// MessageAgent generates outreach messages (cold email, LinkedIn message,
+// referral request, follow-up, thank-you note) for a role.
+type MessageAgent interface {
+	Agent
+	Generate(ctx context.Context, req models.MessageRequest) (models.MessageSet, error)
+}

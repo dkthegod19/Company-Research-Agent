@@ -53,7 +53,7 @@ func (a *RealCultureAgent) Research(ctx context.Context, company string) (models
 	}
 
 	var insights models.CultureInsights
-	if err := json.Unmarshal([]byte(stripCodeFences(raw)), &insights); err != nil {
+	if err := json.Unmarshal([]byte(llm.StripCodeFences(raw)), &insights); err != nil {
 		return models.CultureInsights{}, fmt.Errorf("parsing llm response: %w", err)
 	}
 	return insights, nil

@@ -3,16 +3,19 @@ package services
 import (
 	"context"
 	"log"
-	"sync"
+	"strings"
 
 	"company-researcher/backend/internal/agents"
 	"company-researcher/backend/internal/models"
 	"company-researcher/backend/internal/storage"
+	"company-researcher/backend/utils/planner"
 )
 
 // ResearchService orchestrates the individual agents and merges their
-// output into a single report. Agents run concurrently since they're
-// independent of each other.
+// output into a single report. Agents run as a dependency graph (see
+// utils/planner) rather than a flat fan-out: independent agents run
+// concurrently, and skillMatch waits on resumeParser/jdParser so it can
+// use their structured output, not just raw text.
 type ResearchService struct {
 	store        *storage.JobStore
 	company      agents.CompanyAgent
@@ -47,7 +50,6 @@ func (s *ResearchService) run(jobID string, req models.ResearchRequest) {
 	ctx := context.Background()
 
 	var (
-		wg             sync.WaitGroup
 		company        models.CompanyOverview
 		culture        models.CultureInsights
 		interview      models.InterviewPrep
@@ -56,57 +58,61 @@ func (s *ResearchService) run(jobID string, req models.ResearchRequest) {
 		jobDescription models.JobDescription
 	)
 
-	wg.Add(4)
-	go func() {
-		defer wg.Done()
-		var err error
-		if company, err = s.company.Research(ctx, req.Company); err != nil {
-			log.Printf("job %s: company agent failed: %v", jobID, err)
-		}
-	}()
-	go func() {
-		defer wg.Done()
-		var err error
-		if culture, err = s.culture.Research(ctx, req.Company); err != nil {
-			log.Printf("job %s: culture agent failed: %v", jobID, err)
-		}
-	}()
-	go func() {
-		defer wg.Done()
-		var err error
-		if interview, err = s.interview.Research(ctx, req.Company, req.Role); err != nil {
-			log.Printf("job %s: interview agent failed: %v", jobID, err)
-		}
-	}()
-	go func() {
-		defer wg.Done()
-		var err error
-		if skillMatch, err = s.resume.Match(ctx, req.Resume, req.JobDescription, req.Company, req.Role); err != nil {
-			log.Printf("job %s: resume match agent failed: %v", jobID, err)
-		}
-	}()
+	p := planner.New()
 
+	p.Add("company", nil, func(ctx context.Context) error {
+		var err error
+		company, err = s.company.Research(ctx, req.Company)
+		return err
+	})
+	p.Add("culture", nil, func(ctx context.Context) error {
+		var err error
+		culture, err = s.culture.Research(ctx, req.Company)
+		return err
+	})
+	p.Add("interview", nil, func(ctx context.Context) error {
+		var err error
+		interview, err = s.interview.Research(ctx, req.Company, req.Role)
+		return err
+	})
+
+	var skillMatchDeps []string
 	if req.Resume != "" {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		p.Add("resumeParser", nil, func(ctx context.Context) error {
 			var err error
-			if parsedResume, err = s.resumeParser.Parse(ctx, req.Resume); err != nil {
-				log.Printf("job %s: resume parser failed: %v", jobID, err)
-			}
-		}()
+			parsedResume, err = s.resumeParser.Parse(ctx, req.Resume)
+			return err
+		})
+		skillMatchDeps = append(skillMatchDeps, "resumeParser")
 	}
 	if req.JobDescription != "" {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		p.Add("jdParser", nil, func(ctx context.Context) error {
 			var err error
-			if jobDescription, err = s.jdParser.Parse(ctx, req.JobDescription); err != nil {
-				log.Printf("job %s: jd parser failed: %v", jobID, err)
-			}
-		}()
+			jobDescription, err = s.jdParser.Parse(ctx, req.JobDescription)
+			return err
+		})
+		skillMatchDeps = append(skillMatchDeps, "jdParser")
 	}
-	wg.Wait()
+
+	// skillMatch depends on resumeParser/jdParser (when scheduled) so it
+	// can enrich the raw text with their structured output below.
+	p.Add("skillMatch", skillMatchDeps, func(ctx context.Context) error {
+		resumeInput := req.Resume
+		if len(parsedResume.Skills) > 0 {
+			resumeInput += "\n\n(Parsed skills: " + strings.Join(parsedResume.Skills, ", ") + ")"
+		}
+		jdInput := req.JobDescription
+		if len(jobDescription.RequiredSkills) > 0 {
+			jdInput += "\n\n(Parsed required skills: " + strings.Join(jobDescription.RequiredSkills, ", ") + ")"
+		}
+		var err error
+		skillMatch, err = s.resume.Match(ctx, resumeInput, jdInput, req.Company, req.Role)
+		return err
+	})
+
+	if err := p.Run(ctx); err != nil {
+		log.Printf("job %s: %v", jobID, err)
+	}
 
 	report := &models.ResearchReport{
 		Company:   company,
