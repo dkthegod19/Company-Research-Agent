@@ -61,3 +61,10 @@ type MessageAgent interface {
 	Agent
 	Generate(ctx context.Context, req models.MessageRequest) (models.MessageSet, error)
 }
+
+// MessageAgent generates outreach messages (cold email, LinkedIn message,
+// referral request, follow-up, thank-you note) for a role.
+type MessageAgent interface {
+	Agent
+	Generate(ctx context.Context, req models.MessageRequest) (models.MessageSet, error)
+}
